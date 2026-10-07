@@ -21,6 +21,16 @@ La mayoría del software para generar trayectorias es cerrado u orientado a la
 industria. Hornero busca que diseñadores e investigadores puedan experimentar
 con materiales nuevos, leyendo y modificando el código.
 
+## Cómo está organizado el plug-in
+ 
+Al instalarlo, Grasshopper muestra una pestaña llamada **Hornero**. Sus
+componentes están agrupados según la etapa del recorrido en la que actúan:
+ 
+| Grupo             | Qué hace                                         | Componentes        |
+|-------------------|--------------------------------------------------|--------------------|
+| **Figures**       | Genera la geometría a partir de una curva  | `Wall`  |
+| **Trajectories**  | Corta la figura en capas y la convierte en puntos   | `Slicer`, `Discretize` |
+
 ## Figuras disponibles
 
 | Figura | Componentes                   | Estado |
