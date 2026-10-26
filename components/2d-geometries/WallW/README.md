@@ -1,8 +1,6 @@
-# Wall / Muro
+# WallW / Muro
 
-Componente del grupo **Figures** de Hornero. A partir de una curva que actúa
-como eje del muro, genera los **cuatro cordones** que se imprimen en cada
-capa: exterior, interior y dos de relleno.
+Componente del grupo **2D Geometries** de Hornero. A partir de una curva que actúa como eje del muro, genera los **cuatro cordones** que se imprimen en cada capa: exterior, interior y dos de relleno.
 
 ## Entradas y salidas
 
@@ -92,8 +90,8 @@ Antes de seguir, comprobar que el tamaño es el esperado:
 
 | Archivo       | Contenido                                           |
 |---------------|-----------------------------------------------------|
-| `Wall.ghuser` | Componente listo para instalar                      |
-| `wall.py`     | Copia del código para leerlo en el repositorio      |
+| `WallW.ghuser` | Componente listo para instalar                      |
+| `wallW.py`     | Copia del código para leerlo en el repositorio      |
 
 
 
