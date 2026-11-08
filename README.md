@@ -35,7 +35,7 @@ componentes están agrupados según la etapa del recorrido en la que actúan:
 
 | Figura | Componentes                   | Estado |
 |--------|-------------------------------|--------|
-| Wall (Muro)   | `WallW`, `WallSlicer`, `Discretize` | En revisión |
+| Wall (Muro)   | `WallW`, `WallZ`, `WallSlicer`, `Discretize` | En revisión |
 | [...]  | [...]                         | En proceso |
 | Dome (Domo) | [...]                         | En proceso |
 
