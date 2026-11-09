@@ -3,7 +3,7 @@
 Componentes open-source de Grasshopper para generar trayectorias de impresión
 3D de gran escala con materiales sustentables (mezclas a base de tierra).
 
-**Proyecto Final de Carrera, Licenciatura en Tecnología Digital (2026)
+**Proyecto Final de Carrera, Licenciatura en Tecnología Digital (2026)**
 
 **Tutor:** Félix Raspall  
 
