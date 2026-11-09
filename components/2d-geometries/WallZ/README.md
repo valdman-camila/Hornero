@@ -9,10 +9,10 @@ A diferencia de WallW, que utiliza dos cordones de relleno ondulados, WallZ gene
 | Parámetro | Nombre | Tipo | Unidad | Descripción |
 |-----------|--------|------|--------|-------------|
 | Entrada | `Crv` | Curva | - | Curva que representa el eje del muro. |
-| Entrada | `D` | Número | mm | Distancia de los offsets exteriores respecto del eje. |
+| Entrada | `D` | Número | mm | Distancia de los offsets exteriores respecto del eje (curva original). |
 | Entrada | `WG` | Número | mm | Separación entre los cordones exteriores y el zigzag interior (*Wall Gap*). |
 | Entrada | `L` | Número | mm | Longitud aproximada de cada tramo longitudinal antes de realizar una conexión. |
-| Entrada | `R` | Número | mm | Radio de redondeo de las esquinas del zigzag. Suaviza las esquinas. |
+| Entrada | `R` | Número | mm | Radio de redondeo de las esquinas del zigzag. |
 | Salida | `AllCurves` | Lista de 3 curvas planares | - | Offset exterior positivo, offset exterior negativo y zigzag interior. |
 
 ## Cómo funciona
@@ -34,9 +34,9 @@ A diferencia de WallW, que utiliza dos cordones de relleno ondulados, WallZ gene
 
 La posición de las guías interiores se determina mediante:
 
-\[
-D_{\text{int}} = D-WG
-\]
+$$
+D_{\text{int}} = D - WG
+$$
 
 Por ejemplo, si `D = 200 mm` y `WG = 30 mm`, las guías interiores se ubican a 170 mm del eje original. Esto genera una separación nominal de 30 mm respecto de los offsets exteriores.
 
