@@ -6,8 +6,9 @@ tol = 0.01
 AllCurves = []
 SamplePoints = []
 
+
 # --------------------------------------------------
-# 1. Validar entradas y convertir GUID
+# 1. Validad entradas y convertir GUID
 # --------------------------------------------------
 
 if (Crv is not None and D is not None and WG is not None
@@ -50,7 +51,6 @@ if (Crv is not None and D is not None and WG is not None
             outer_a = outer1[0]
             outer_b = outer2[0]
 
-            # Solo estos dos offsets se incorporan al resultado.
             AllCurves.extend([outer_a, outer_b])
 
             # --------------------------------------------------
@@ -100,9 +100,8 @@ if (Crv is not None and D is not None and WG is not None
                 guide_a = orient_like(guide_a, Crv)
                 guide_b = orient_like(guide_b, Crv)
 
-
                 # --------------------------------------------------
-                # 6. Obtener parametro a una distancia recorrida
+                # 6.  Obtener distancia recorrida
                 # --------------------------------------------------
 
                 def parameter_at_length(curve, distance):
@@ -131,8 +130,6 @@ if (Crv is not None and D is not None and WG is not None
                     p = source.PointAt(t)
                     tangent = source.TangentAt(t)
 
-                    # Direccion perpendicular a la tangente,
-                    # dentro del plano de trabajo.
                     normal = rg.Vector3d.CrossProduct(
                         plane.Normal, tangent
                     )
@@ -140,8 +137,6 @@ if (Crv is not None and D is not None and WG is not None
                     if not normal.Unitize():
                         return None
 
-                    # Linea suficientemente larga para atravesar
-                    # el espacio entre las dos guias.
                     bbox_a = source.GetBoundingBox(True)
                     bbox_b = target.GetBoundingBox(True)
 
@@ -162,7 +157,6 @@ if (Crv is not None and D is not None and WG is not None
                     if intersections is None or intersections.Count == 0:
                         return None
 
-                    # Elegir la interseccion mas cercana al punto inicial.
                     best_event = None
                     best_distance = float("inf")
 
@@ -184,7 +178,183 @@ if (Crv is not None and D is not None and WG is not None
                     return connector, best_event.ParameterB
 
                 # --------------------------------------------------
-                # 8. Construir una unica curva zigzag
+                # 8. Construir Zigzag para circulos
+                # --------------------------------------------------
+
+                def build_circular_zigzag(
+                        curve_a, curve_b, base_circle,
+                        reference, L, R):
+
+                    center = base_circle.Center
+                    circle_plane = base_circle.Plane
+
+                    # Radios de las dos guias interiores
+                    radius_a = curve_a.PointAtStart.DistanceTo(center)
+                    radius_b = curve_b.PointAtStart.DistanceTo(center)
+
+                    if radius_a <= tol or radius_b <= tol:
+                        return None
+
+                    # Radio promedio para calcular la cantidad
+                    # uniforme de avances.
+                    average_radius = (radius_a + radius_b) / 2.0
+
+                    # Cantidad de avances sobre cada guia.
+                    # Cada guia recorre la mitad de la circunferencia.
+                    n_advances = max(
+                        2,
+                        int(round(math.pi * average_radius / L))
+                    )
+
+                    # Incremento angular comun para ambas guias.
+                    angle_step = math.pi / n_advances
+
+                    # Determinar angulo inicial.
+                    start_vector = reference.PointAtStart - center
+
+                    start_x = start_vector * circle_plane.XAxis
+                    start_y = start_vector * circle_plane.YAxis
+
+                    start_angle = math.atan2(start_y, start_x)
+
+                    # Determinar el sentido de recorrido de la curva.
+                    expected_tangent = (
+                        -circle_plane.XAxis * math.sin(start_angle)
+                        + circle_plane.YAxis * math.cos(start_angle)
+                    )
+
+                    reference_tangent = reference.TangentAt(
+                        reference.Domain.T0
+                    )
+
+                    direction = 1.0
+
+                    if expected_tangent * reference_tangent < 0:
+                        direction = -1.0
+
+                    # ----------------------------------------------
+                    # Funcion para obtener puntos sobre cada guia
+                    # ----------------------------------------------
+
+                    def circle_point(radius, angle):
+
+                        return (
+                            center
+                            + circle_plane.XAxis * (radius * math.cos(angle))
+                            + circle_plane.YAxis * (radius * math.sin(angle))
+                        )
+
+                    # ----------------------------------------------
+                    # Construir segmentos del zigzag
+                    # ----------------------------------------------
+
+                    segments = []
+
+                    total_steps = 2 * n_advances
+
+                    for i in range(total_steps):
+
+                        angle0 = (
+                            start_angle
+                            + direction * angle_step * i
+                        )
+
+                        angle1 = (
+                            start_angle
+                            + direction * angle_step * (i + 1)
+                        )
+
+                        angle_mid = (angle0 + angle1) / 2.0
+
+                        # Alternar entre las dos guias.
+                        if i % 2 == 0:
+
+                            current_radius = radius_a
+                            target_radius = radius_b
+
+                        else:
+
+                            current_radius = radius_b
+                            target_radius = radius_a
+
+                        # Puntos inicial, medio y final del arco.
+                        p0 = circle_point(current_radius, angle0)
+                        pm = circle_point(current_radius, angle_mid)
+
+                        # En el ultimo paso usamos exactamente el punto inicial para cerrar el recorrido.
+                        if i == total_steps - 1:
+                            angle1 = start_angle
+
+                        p1 = circle_point(current_radius, angle1)
+
+                        # Crear arco circular longitudinal.
+                        arc = rg.Arc(p0, pm, p1)
+
+                        if not arc.IsValid:
+                            return None
+
+                        arc_curve = rg.ArcCurve(arc)
+                        segments.append(arc_curve)
+
+                        # Conexion radial hacia la otra guia.
+                        connector_start = p1
+
+                        connector_end = circle_point(
+                            target_radius, angle1
+                        )
+
+                        connector = rg.LineCurve(
+                            connector_start,
+                            connector_end
+                        )
+
+                        segments.append(connector)
+
+                    # ----------------------------------------------
+                    # Unir todos los segmentos
+                    # ----------------------------------------------
+
+                    joined = rg.Curve.JoinCurves(segments, tol)
+
+                    if not joined or len(joined) != 1:
+                        return None
+
+                    path = joined[0]
+
+                    # Comprobar y corregir posibles pequeñas
+                    # diferencias numericas en el cierre.
+                    if not path.IsClosed:
+
+                        gap = path.PointAtStart.DistanceTo(
+                            path.PointAtEnd
+                        )
+
+                        if gap <= tol * 10.0:
+                            path.MakeClosed(tol)
+
+                    if not path.IsClosed:
+                        return None
+
+                    # ----------------------------------------------
+                    # Redondear esquinas con R
+                    # ----------------------------------------------
+
+                    if R > 0:
+
+                        rounded = rg.Curve.CreateFilletCornersCurve(
+                            path,
+                            R,
+                            tol,
+                            math.radians(1.0)
+                        )
+
+                        if rounded is not None and rounded.IsClosed:
+                            return rounded
+
+                    return path
+
+                # --------------------------------------------------
+                # 9. Construir Zigzag para curvas abiertas
                 # --------------------------------------------------
 
                 def build_zigzag(curve_a, curve_b, L, start_on_a, plane):
@@ -252,10 +422,7 @@ if (Crv is not None and D is not None and WG is not None
                         current = target
                         target = previous
 
-                    # --------------------------------------------------
-                    # 9. Unir los segmentos
-                    # --------------------------------------------------
-
+                    # Unir los segmentos.
                     joined = rg.Curve.JoinCurves(segments, tol)
 
                     if not joined or len(joined) != 1:
@@ -263,10 +430,7 @@ if (Crv is not None and D is not None and WG is not None
 
                     path = joined[0]
 
-                    # --------------------------------------------------
-                    # 10. Redondear esquinas
-                    # --------------------------------------------------
-
+                    # Redondear esquinas.
                     if R > 0:
 
                         rounded = rg.Curve.CreateFilletCornersCurve(
@@ -282,16 +446,38 @@ if (Crv is not None and D is not None and WG is not None
                     return path
 
                 # --------------------------------------------------
-                # 11. Construir el cordon interior
+                # 10. Construir el cordon interior
                 # --------------------------------------------------
 
-                zigzag = build_zigzag(
-                    guide_a,
-                    guide_b,
-                    L,
-                    True,
-                    plane
-                )
+                circle_success = False
+                base_circle = None
+
+                if Crv.IsClosed:
+                    circle_success, base_circle = Crv.TryGetCircle(tol)
+
+                if circle_success:
+
+                    # Nueva rama para circulos.
+                    zigzag = build_circular_zigzag(
+                        guide_a,
+                        guide_b,
+                        base_circle,
+                        Crv,
+                        L,
+                        R
+                    )
+
+                else:
+
+                    # Rama original para curvas abiertas
+                    # y curvas cerradas que no sean circulos.
+                    zigzag = build_zigzag(
+                        guide_a,
+                        guide_b,
+                        L,
+                        True,
+                        plane
+                    )
 
                 if zigzag is not None:
                     AllCurves.append(zigzag)
