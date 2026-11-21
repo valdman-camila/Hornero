@@ -63,9 +63,10 @@ A diferencia de las curvas abiertas, en los círculos no se utiliza `L` como una
 ## Parámetros geométricos
 
 La posición de las guías interiores se determina mediante:
-$
+
+\[
 D_{\text{int}} = D-WG
-$
+\]
 
 Por ejemplo, si `D = 200 mm` y `WG = 30 mm`, las guías interiores se ubican a 170 mm del eje original. Esto genera una separación nominal de 30 mm respecto de los offsets exteriores.
 
