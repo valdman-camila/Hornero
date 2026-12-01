@@ -99,10 +99,20 @@ def create_periodic_wave(points, plane, start_angle, count, cpd=0.15):
 
     joined = rg.Curve.JoinCurves(segments, tol)
 
-    if joined and len(joined) > 0:
-        return joined[0]
+    if not joined or len(joined) == 0:
+        return None
 
-    return None
+    if len(joined) > 1:
+        msgs.append(
+            "WARNING: JoinCurves returned %d pieces for the wave" % len(joined)
+        )
+
+    c = joined[0]
+
+    if not c.IsClosed:
+        msgs.append("WARNING: circular wave did not close")
+
+    return c
 
 
 def weave(pts1, pts2):
@@ -123,9 +133,15 @@ def weave(pts1, pts2):
 
 def waves_circle(crv, o1, o2, s, cpd):
 
-    ok, circle = crv.TryGetCircle(tol)
+    circ_tol = max(tol, 1e-4 * crv.GetLength())
+
+    ok, circle = crv.TryGetCircle(circ_tol)
 
     if not ok:
+        msgs.append(
+            "WARNING: closed curve not recognized as a circle, "
+            "falling back to waves_open"
+        )
         return None
 
     center = circle.Center
@@ -163,7 +179,16 @@ def waves_circle(crv, o1, o2, s, cpd):
 
 def waves_open(crv, o1, o2, s):
 
+    closed = crv.IsClosed and o1.IsClosed and o2.IsClosed
+
     n_seg = max(1, int(round(crv.GetLength() / s)))
+
+    # En curvas cerradas el número de segmentos tiene que ser par
+    # para que el tejido alternado cierre.
+    if closed:
+        n_seg = max(2, n_seg)
+        if n_seg % 2:
+            n_seg += 1
 
     n_segs.append(n_seg)
 
@@ -176,13 +201,28 @@ def waves_open(crv, o1, o2, s):
     pts1 = [o1.PointAt(t) for t in params1]
     pts2 = [o2.PointAt(t) for t in params2]
 
+    if closed:
+        # Quitar el punto repetido al final, si existe.
+        if pts1[0].DistanceTo(pts1[-1]) < tol:
+            pts1 = pts1[:-1]
+        if pts2[0].DistanceTo(pts2[-1]) < tol:
+            pts2 = pts2[:-1]
+
     p1, p2 = weave(pts1, pts2)
 
     if len(p1) < 2:
         return None
 
-    c1 = rg.Curve.CreateInterpolatedCurve(p1, 3)
-    c2 = rg.Curve.CreateInterpolatedCurve(p2, 3)
+    if closed:
+        c1 = rg.Curve.CreateInterpolatedCurve(
+            p1, 3, rg.CurveKnotStyle.ChordPeriodic
+        )
+        c2 = rg.Curve.CreateInterpolatedCurve(
+            p2, 3, rg.CurveKnotStyle.ChordPeriodic
+        )
+    else:
+        c1 = rg.Curve.CreateInterpolatedCurve(p1, 3)
+        c2 = rg.Curve.CreateInterpolatedCurve(p2, 3)
 
     if c1 is None or c2 is None:
         return None
@@ -196,6 +236,8 @@ def bead_curves(crv, D, s, cpd):
 
     if not ok:
         plane = rg.Plane.WorldXY
+    elif crv.IsClosed and plane.Normal.Z < 0:
+        plane.Flip()
 
     off1 = crv.Offset(
         plane, D, tol,
@@ -207,11 +249,22 @@ def bead_curves(crv, D, s, cpd):
         rg.CurveOffsetCornerStyle.Sharp
     )
 
+    if off1 and len(off1) > 1:
+        msgs.append("WARNING: offset +D returned %d curves" % len(off1))
+    if off2 and len(off2) > 1:
+        msgs.append("WARNING: offset -D returned %d curves" % len(off2))
+
     o1 = off1[0] if off1 else None
     o2 = off2[0] if off2 else None
 
     if o1 is None or o2 is None or s <= 0:
         return None
+
+    if crv.IsClosed and (not o1.IsClosed or not o2.IsClosed):
+        msgs.append(
+            "WARNING: open offset on a closed curve "
+            "(D=%s may be too large)" % D
+        )
 
     waves = None
 
@@ -228,23 +281,13 @@ def bead_curves(crv, D, s, cpd):
 
 
 # =========================================================
-# CONSTRUCCIÓN DEL MURO
+# CONSTRUCCIÓN DEL MURO / DOMO
 # =========================================================
 
-def build_wall(curves, D, S, H, cpd):
+def build_wall(curves, D, S, cpd):
 
     if len(curves) == 1:
-
-        if H is None or H <= 0:
-            msgs.append("ERROR: con una sola curva hace falta H > 0")
-            return None
-
-        top = curves[0].DuplicateCurve()
-        top.Translate(rg.Vector3d(0, 0, H))
-
-        curves = [curves[0], top]
-
-        msgs.append("Muro recto: 2 niveles, altura %s" % H)
+        msgs.append("Single level: output for WallSlicer")
 
     curves = sorted(
         curves,
@@ -258,7 +301,7 @@ def build_wall(curves, D, S, H, cpd):
 
         if abs(z1 - z0) <= tol:
             msgs.append(
-                "ERROR: dos perfiles están a la misma altura Z=%s" % z1
+                "ERROR: two profiles are at the same height Z=%s" % z1
             )
             return None
 
@@ -276,7 +319,7 @@ def build_wall(curves, D, S, H, cpd):
 
         if w is None:
             msgs.append(
-                "ERROR: falló la generación del nivel %d" % i
+                "ERROR: failed to generate level %d" % i
             )
             return None
 
@@ -284,7 +327,7 @@ def build_wall(curves, D, S, H, cpd):
 
     if len(set(n_segs)) > 1:
         msgs.append(
-            "AVISO: distinta cantidad de segmentos por nivel: %s" % n_segs
+            "WARNING: different number of segments per level: %s" % n_segs
         )
 
     # Aplanar nivel por nivel, conservando el orden original.
@@ -299,10 +342,10 @@ def build_wall(curves, D, S, H, cpd):
             if duplicated is not None and duplicated.IsValid:
                 all_curves.append(duplicated)
             else:
-                msgs.append("AVISO: una curva no pudo duplicarse.")
+                msgs.append("WARNING: a curve could not be duplicated.")
 
-    msgs.append("Niveles generados: %d" % len(levels))
-    msgs.append("Curvas geométricas generadas: %d" % len(all_curves))
+    msgs.append("Levels generated: %d" % len(levels))
+    msgs.append("Geometric curves generated: %d" % len(all_curves))
 
     return all_curves
 
@@ -312,7 +355,7 @@ def build_wall(curves, D, S, H, cpd):
 # =========================================================
 
 AllCurves = []
-log = ""
+Debug = ""
 
 try:
 
@@ -328,27 +371,35 @@ try:
         c = to_curve(item)
 
         if c is not None and c.IsValid:
+
+            # Orientación consistente (antihoraria respecto de Z)
+            # para que los offsets caigan del mismo lado en cada nivel.
+            if c.IsClosed:
+                ori = c.ClosedCurveOrientation(rg.Vector3d.ZAxis)
+                if ori == rg.CurveOrientation.Clockwise:
+                    c.Reverse()
+
             curves.append(c)
         else:
             msgs.append(
-                "Entrada Crv {}: no se pudo convertir a curva.".format(i)
+                "Input Crv {}: could not be converted to a curve.".format(i)
             )
 
-    msgs.append("Perfiles de entrada válidos: %d" % len(curves))
+    msgs.append("Valid input profiles: %d" % len(curves))
 
     if len(curves) < 1:
 
-        msgs.append("ERROR: se necesita al menos 1 curva")
+        msgs.append("ERROR: at least 1 curve is required")
 
     elif D is None or S is None or D <= 0 or S <= 0:
 
-        msgs.append("ERROR: D y S deben ser mayores que 0")
+        msgs.append("ERROR: D and S must be greater than 0")
 
     else:
 
         cpd_value = CPD if CPD is not None and CPD > 0 else None
 
-        result = build_wall(curves, D, S, H, cpd_value)
+        result = build_wall(curves, D, S, cpd_value)
 
         if result is not None:
 
@@ -360,25 +411,20 @@ try:
             ]
 
             msgs.append(
-                "Curvas asignadas a AllCurves: %d" % len(AllCurves)
-            )
-
-            msgs.append(
-                "Tipos de salida: %s" %
-                str([type(c).__name__ for c in AllCurves])
+                "Curves assigned to AllCurves: %d" % len(AllCurves)
             )
 
             if len(AllCurves) != len(result):
                 msgs.append(
-                    "AVISO: algunas curvas no llegaron al output."
+                    "WARNING: some curves did not reach the output."
                 )
 
             if AllCurves:
-                msgs.append("OK: salida geométrica generada.")
+                msgs.append("OK: geometric output generated.")
 
 except Exception:
 
-    msgs.append("EXCEPCIÓN:")
+    msgs.append("EXCEPTION:")
     msgs.append(traceback.format_exc())
 
-log = "\n".join(msgs)
+Debug = "\n".join(msgs)
