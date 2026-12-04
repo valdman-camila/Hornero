@@ -5,6 +5,11 @@ Hornero es un conjunto de componentes open source para Grasshopper que ayuda a d
 Proyecto Final de Carrera, Licenciatura en Tecnología Digital (2026)  
 Proponente: Félix Raspall
 
+## Autores
+- Maximiliano Runnacles
+- Manuel Señaris
+- Camila Nicole Valdman
+
 ## Componentes
 
 Los componentes están organizados según la etapa del flujo de trabajo:
