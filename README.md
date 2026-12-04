@@ -1,78 +1,66 @@
 # Hornero
 
-Componentes open-source de Grasshopper para generar trayectorias de impresión
-3D de gran escala con materiales sustentables (mezclas a base de tierra).
+Hornero es un conjunto de componentes open source para Grasshopper que ayuda a diseñar y preparar trayectorias de impresión 3D de gran escala. El proyecto está pensado para experimentar con geometrías y materiales sustentables, incluidas mezclas a base de tierra; genera geometría y G-code, pero no sustituye la configuración, calibración ni validación de la impresora.
 
-**Proyecto Final de Carrera, Licenciatura en Tecnología Digital (2026)**
+Proyecto Final de Carrera, Licenciatura en Tecnología Digital (2026)  
+Proponente: Félix Raspall
 
-**Tutor:** Félix Raspall  
+## Componentes
 
+Los componentes están organizados según la etapa del flujo de trabajo:
 
-## ¿Qué es?
+| Grupo | Componente | Función |
+|---|---|---|
+| **2D Geometries** | `WallW` | Genera dos cordones exteriores y dos cordones interiores ondulados a partir de uno o más perfiles. |
+| **2D Geometries** | `WallZ` | Genera dos cordones exteriores y un cordón interior en zigzag. |
+| **3D Geometries** | `WallSlicer` | Extruye un nivel de curvas a la altura indicada y lo corta en capas. |
+| **3D Geometries** | `DomeSlicer` | Crea superficies entre perfiles a distintas alturas y las corta en capas. |
+| **Printing** | `Discretize` | Convierte curvas de capa en puntos y marca los movimientos de impresión y de traslado. |
+| **Printing** | `GCodeWriter` | Genera G-code a partir de puntos y banderas de impresión. |
+| **Printing** | `Simulator` | Visualiza el avance de una trayectoria y un modelo simplificado de impresora. |
 
-Hornero reúne componentes de Grasshopper, escritos en Python 3, que
-convierten una geometría simple en trayectorias de impresión. Cada figura
-(por ejemplo, el muro) incluye parámetros controlables por el usuario, como
-la altura o el espesor, y produce una lista de puntos lista para generar
-G-code.
+### Flujo general
 
-La mayoría del software para generar trayectorias es cerrado u orientado a la
-industria. Hornero busca que diseñadores e investigadores puedan experimentar
-con materiales nuevos, leyendo y modificando el código.
+1. Crear perfiles planos con `WallW` o `WallZ`.
+2. Para un muro de sección constante, conectar un solo nivel de curvas a `WallSlicer` y definir `WallHeight` y `LayerHeight`. Para una forma que varía en altura, preparar perfiles a distintas cotas Z, mantener el mismo orden de curvas en cada nivel y conectarlos a `DomeSlicer`.
+3. Conectar su salida `Layers` a `Discretize`.
+4. Conectar `FlatPoints` y `PrintFlag` a `GCodeWriter` para generar un archivo, o a `Simulator` para visualizar el recorrido.
 
-## Cómo está organizado el plug-in
- 
-Al instalarlo, Grasshopper muestra una pestaña llamada **Hornero**. Sus
-componentes están agrupados según la etapa del recorrido en la que actúan:
- 
-| Grupo             | Qué hace                                         | Componentes        |
-|-------------------|--------------------------------------------------|--------------------|
-| **2D Geometries**       | Genera la geometría a partir de una curva  | `WallW`, `WallZ`  |
-| **3D Geometries**  | Corta la figura en capas y la convierte en puntos   | `WallSlicer`, `Discretize` |
-| **Printing**  | Corta la figura en capas y la convierte en puntos   | `Discretize`, `GCodeWriter`, `Simulator` |
+`WallSlicer` recibe las curvas de un solo nivel. `DomeSlicer` recibe varios niveles y requiere la misma cantidad y orden de curvas en cada uno para construir los lofts correctamente.
 
-## Figuras disponibles
+## Requisitos
 
-| Figura | Componentes                   | Estado |
-|--------|-------------------------------|--------|
-| Wall (Muro)   | `WallW`, `WallZ`, `WallSlicer`, `Discretize` | En revisión |
-| [...]  | [...]                         | En proceso |
-| Dome (Domo) | [...]                         | En proceso |
+- Rhino 8 con Grasshopper.
+- Los componentes están implementados en Python para el entorno de Rhino/Grasshopper.
+- Las distancias geométricas y velocidades de impresión se expresan en milímetros y mm/min, respectivamente.
 
-Cada figura tiene su documentación en `components/[figura]/README.md`.
 ## Instalación
 
-Requisitos: Rhino 8 con Grasshopper.
+Consulta la [página de Hornero en Food4Rhino](https://www.food4rhino.com/en/app/hornero) para obtener la versión publicada y sus instrucciones de instalación.
 
-### Opción A: descarga directa 
+También se pueden instalar los objetos de Grasshopper manualmente:
 
-1. Descargar los archivos `.ghuser` de la figura deseada desde
-   `components/[grupo]/[figura]/`.
+1. Descargar los archivos `.ghuser` desde [`Hornero/`](./Hornero/) o desde la carpeta del componente correspondiente en [`components/`](./components/).
 2. En Grasshopper, abrir **File → Special Folders → User Objects Folder**.
-3. Copiar los `.ghuser` en esa carpeta.
-4. Reniciar Grasshopper. Los componentes deberían aparecer en la pestaña del Plug-in **Hornero**.
+3. Copiar allí los archivos `.ghuser`.
+4. Reiniciar Grasshopper y buscar la pestaña **Hornero**.
 
-Para ver o modificar el código, hacer doble clic sobre el componente en el
-lienzo. También se puede ver directamente en este repositorio, en los `.py`
-de cada carpeta.
+Para inspeccionar o modificar el código, abrir los archivos `.py` junto a cada componente. Los archivos `.ghuser` son los objetos listos para usar en Grasshopper.
 
-### Opción B: instalación desde Rhino
+## Documentación de componentes
 
-[Pasos del Package Manager, requiere publicar el plug-in.] No
-permite editar el código desde Rhino.
+- [WallW](./components/2d-geometries/WallW/README.md)
+- [WallZ](./components/2d-geometries/WallZ/README.md)
+- [WallSlicer](./components/3d-geometries/WallSlicer/README.md)
+- [DomeSlicer](./components/3d-geometries/DomeSlicer/README.md)
+- [Discretize](./components/printing/Discretize/README.md)
+- [GCodeWriter](./components/printing/GCodeWriter/README.md)
+- [Simulator](./components/printing/Simulator/README.md)
 
+## Unidades y uso seguro
 
+Trabaja en milímetros desde el inicio y comprueba las dimensiones de la geometría antes de generar el recorrido. Revisa el G-code y los límites de la máquina antes de imprimir. Las opciones de homing, cebado, estacionamiento y verificación del área de impresión dependen de la máquina y deben configurarse explícitamente en `GCodeWriter`; no se activan todas por defecto.
 
-## Ejemplos
+## Código y contribuciones
 
-En [`examples/`](ejemplos/) hay figuras generadas con el proyecto, con su
-archivo de Rhino  y las curvas de entrada.
-
-
-## Cómo agregar una figura nueva al repositorio
-
-1. Crear `.../[figura]/` con los `.ghuser` y una copia del código.
-2. Documentar inputs, outputs y unidades en su README.
-3. Agregar un ejemplo en `examples/[figura]/`.
-
-
+El código fuente de cada componente está en su carpeta bajo [`components/`](./components/). Guarda los ejemplos que agregues en `examples/`. Antes de agregar un componente, incluye su `.ghuser`, el `.py` y un README con entradas, salidas, unidades y pasos de uso.

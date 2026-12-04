@@ -1,30 +1,33 @@
-# Slicer
+# WallSlicer
 
-Componente del grupo **3D Geometries** de Hornero. Toma las curvas generadas por WallW o WallZ y las extruye para convertirlas en la superficie del muro. El efecto que genera es el de "levantar" verticalmente las curvas bidimensionales.
+Componente del grupo **3D Geometries** que recibe un solo nivel de curvas, las extruye verticalmente y obtiene las trayectorias de impresión mediante cortes horizontales. Se utiliza para generar un muro de sección constante.
 
 ## Entradas y salidas
 
-| Parámetro | Nombre | Tipo | Unidad | Descripción |
-|-----------|--------|------|--------|-------------|
-| Entrada | `WallHeight` | Número | mm | Cuanto se extruyen las curvas recibidas. Determina que tan "alto" es el muro. Si el valor es 100mm, cada curva se extruye 100mm hacia arriba |
-| Entrada | `LayerHeight` | Número | mm | Determina la separación entre cada capa generada por la extrusión. |
-| Entrada | `AllCurves` | Lista de curvas planas | - | Es el output de WallW o WallZ |
-| Salida | `Layers` | Lista de capas | - | Incluye las trayectorias de cada capa |
-
+| Nombre | Tipo / acceso | Unidad | Descripción |
+|---|---|---|---|
+| `AllCurves` | Lista de curvas | — | Curvas planas de un único nivel, normalmente la salida de `WallW` o `WallZ`. Todas deben pertenecer a la misma cota Z. |
+| `WallHeight` | Número | mm | Altura total de extrusión del muro. |
+| `LayerHeight` | Número | mm | Separación vertical entre los planos de corte. Debe ser mayor que cero. |
+| `Layers` | Lista de curvas | — | Contornos horizontales resultantes, listos para conectar a `Discretize`. |
 
 ## Cómo funciona
 
-1. Toma las curvas generadas por WallW o WallZ (`AllCurves`).
-2. Crea un vector vertical de magnitud `WallHeight`
-3. Extruye cada curva.
-4. Genera planos horizontales en intervalos de `LayerHeight`.
-5. Intersecta cada plano con todas las superficies extruidas.
-6. Almacena las curvas resultantes en `Layers`.
+1. Extruye cada curva de `AllCurves` verticalmente según `WallHeight`.
+2. Coloca planos horizontales separados por `LayerHeight`, desde una capa por encima de la base hasta la altura del muro.
+3. Intersecta esos planos con las superficies extruidas y reúne las curvas resultantes en `Layers`.
 
+`AllCurves` debe contener un solo nivel: no conectes aquí perfiles de varias alturas. Para una geometría cuya forma cambia a lo largo de Z, utiliza `DomeSlicer`.
+
+## Uso
+
+1. Genera un solo conjunto de curvas de sección con `WallW` o `WallZ`.
+2. Conecta ese conjunto a `AllCurves` y define `WallHeight` y `LayerHeight` en milímetros.
+3. Conecta `Layers` a `Discretize`.
 
 ## Archivos
 
-| Archivo       | Contenido                                           |
-|---------------|-----------------------------------------------------|
-| `WallSlicer.ghuser` | Componente listo para instalar                      |
-| `WallSlicer.py`     | Copia del código para leerlo en el repositorio      |
+| Archivo | Contenido |
+|---|---|
+| `WallSlicer.ghuser` | Componente de Grasshopper listo para instalar. |
+| `WallSlicer.py` | Copia del código fuente disponible en el repositorio. |
